@@ -1,7 +1,7 @@
 #include "em_ble.h"
 
 bool need_reboot_ble = false;
-bool bleConnected = false;
+bool bleConnected = true;
 uint32_t packcount = 0;
 extern UART_HandleTypeDef huart2;
 extern UART_HandleTypeDef huart1;
@@ -11,6 +11,7 @@ volatile uint32_t drop_line_cnt = 0;//丢行计数
 
 char *ble_in_at_mode = "+++";				//让蓝牙模块进入 AT 指令模式
 char *ble_close_status = "AT+STATUS=0\r\n"; //关闭设备状态显示
+
 char *ble_query_status = "AT+STATUS?\r\n"; //查询设备状态显示
 char *ble_query_name = "AT+NAME?\r\n"; // 查询蓝牙广播名称 
 char *ble_set_name = "AT+NAME=Wind-Printer\r\n"; //修改名称
@@ -71,15 +72,19 @@ void uart_cmd_handle(uint8_t data){//接收命令并解析
 		cmd_buffer[cmd_index++] = data;
 		char *ptr_char = (char*)cmd_buffer;
 						if(g_ble_init_step == BLE_INIT_FINISH){//如果初始化结束（业务模式）
-									if(strstr(ptr_char, "CONNECTED") != NULL){//
-										need_update_led_status = true;
-										run_led(LED_CONNECT);
-									}
 									if(strstr(ptr_char, "DISCONNECTED") != NULL){
+										
 										need_update_led_status = true;
 										run_led(LED_DISCONNECT);
 									}
+									if(strstr(ptr_char, "CONNECTED") != NULL){//
+										
+										need_update_led_status = true;
+										run_led(LED_CONNECT);
+									}
+									
 									if(strstr(ptr_char, "DEVICE ERROR") != NULL){
+										
 										need_update_led_status = true;
 										run_led(LED_CONNECT);
 									}
