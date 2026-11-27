@@ -299,6 +299,7 @@ void start_printing_by_queuebuf( )
 {
     uint8_t *pdata = NULL;
 		uint32_t printer_count = 0;
+    bool printing_stopped = false;
     init_printing();
     while (1)
     {
@@ -315,11 +316,19 @@ void start_printing_by_queuebuf( )
         }
         else
         {
-					if (move_and_start_std(true, ALL_STB_NUM))//没有要打印的了，进行电机和打印机停止
-                break;
+                if (move_and_start_std(true, ALL_STB_NUM))//没有要打印的了，进行电机和打印机停止
+                {
+                    printing_stopped = true;
+                    break;
+                }
         }
         if(printing_error_check(true))//错误退出，（超时，缺纸，打印头过热）	
             break;
+    }
+    if (!printing_stopped)
+    {
+        motor_stop();
+        stop_printing();
     }
     motor_run_step(140);
     motor_stop();

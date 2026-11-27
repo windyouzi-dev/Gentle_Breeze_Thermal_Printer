@@ -607,6 +607,11 @@
               <FilePath>..\Core\utils\em_device.c</FilePath>
             </File>
             <File>
+              <FileName>em_task.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Core\hal\em_task.c</FilePath>
+            </File>
+            <File>
               <FileName>em_queue.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\Core\utils\em_queue.c</FilePath>
@@ -645,11 +650,6 @@
               <FileName>em_ble.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\Core\hal\em_ble.c</FilePath>
-            </File>
-            <File>
-              <FileName>em_task.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\Core\hal\em_task.c</FilePath>
             </File>
             <File>
               <FileName>em_sensors.c</FileName>

@@ -118,6 +118,7 @@ void run_printer()
         // 正常打印
         start_printing_by_queuebuf();
         pdevice->printer_state = PRINTER_STATUS_FINISH;
+        ble_report();
     }
 }
 
