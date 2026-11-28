@@ -61,7 +61,17 @@ void motor_start()//软件定时器启动
 		myMotorTimerHandle = osTimerCreate(osTimer(myMotorTimer), osTimerPeriodic, NULL);//定时器创建 ：（
 		//取出myMotorTimer这个定义，交给 osTimerCreate()。），周期模式，没有参数给回调
 	}
-	osTimerStart(myMotorTimerHandle,2); //启动软件定时器对象，周期参数是 2 个 RTOS tick
+
+	if (myMotorTimerHandle == NULL)
+	{
+		printf("电机定时器创建失败\n");
+		return;
+	}
+
+	if (osTimerStart(myMotorTimerHandle,2) != osOK)
+	{
+		printf("电机定时器启动失败\n");
+	}
 }
 
 void motor_stop()//待机，不要动

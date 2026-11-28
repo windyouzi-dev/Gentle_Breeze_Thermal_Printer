@@ -39,18 +39,26 @@ static void set_stb_idle()
  * @brief 打印前初始化 (升压+锁存信号初始化+通道失能+超时定时器开启)
  *
  */
-static void init_printing()
+static bool init_printing(void)
 {
-    
+		printf("打印初始化:准备开启升压\n");
 		// POWER ON
 		HAL_GPIO_WritePin(VH_EN_GPIO_Port,VH_EN_Pin,GPIO_PIN_SET);
+		printf("打印初始化:升压已开启\n");
 		//锁存数据信号空闲
 		HAL_GPIO_WritePin(LAT_GPIO_Port,LAT_Pin,GPIO_PIN_SET);
 		//让所有通道空闲失能
     set_stb_idle();
-		// 开启打印超时监听（ 20s ）
-    open_printer_timeout_timer();
-    
+		// 开启打印超时监听（20s）
+    if (!open_printer_timeout_timer())
+    {
+        HAL_GPIO_WritePin(VH_EN_GPIO_Port,VH_EN_Pin,GPIO_PIN_RESET);
+        set_stb_idle();
+        return false;
+    }
+
+    printf("打印初始化:超时定时器已启动\n");
+    return true;
 }
 
 /**
@@ -278,7 +286,10 @@ void start_printing(uint8_t *data, uint32_t len)
     uint32_t offset = 0;//已发送的字节数（/48是行数）
     uint8_t *ptr = data;
     bool need_stop = false;
-    init_printing();//电压，锁存，通道，超时
+    if (!init_printing())//电压，锁存，通道，超时
+    {
+        return;
+    }
     while (1)
     {
         if (len > offset)
@@ -312,7 +323,10 @@ print_result_e start_printing_by_queuebuf(void)
     uint32_t received_count = get_blepack_count();
     bool printing_stopped = false;
     print_result_e result = PRINT_RESULT_OK;
-    init_printing();
+    if (!init_printing())
+    {
+        return PRINT_RESULT_TIMER_ERROR;
+    }
     while (1)
     {
         if (get_ble_rx_leftline() > 0)//还有剩余行数
@@ -378,7 +392,10 @@ void start_printing_by_onestb(uint8_t stbnum, uint8_t *data, uint32_t len)
     uint32_t offset = 0;
     uint8_t *ptr = data;
     bool need_stop = false;
-    init_printing();
+    if (!init_printing())
+    {
+        return;
+    }
     while (1)
     {
         printf("printer 已打印的字节 %d\n", offset);
@@ -414,7 +431,7 @@ void testSTB()
 {
     uint8_t print_data[48 * 6];
     uint32_t print_len;
-    printf("开始打印打印头选通引脚测试\n顺序: 1  2  3  4  5  6");
+    printf("开始打印打印头选通引脚测试\n顺序: 1  2  3  4  5  6\n");
     print_len = 48 * 5;
     setDebugData(print_data);
     start_printing_by_onestb(0, print_data, print_len);

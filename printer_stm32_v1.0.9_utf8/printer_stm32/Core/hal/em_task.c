@@ -11,7 +11,6 @@ void key_click_handle()
 {
     printf("Button 单击!\n");
     printer_test = true;
-    // read_all_hal();
 }
 
 void key_long_click_handle()

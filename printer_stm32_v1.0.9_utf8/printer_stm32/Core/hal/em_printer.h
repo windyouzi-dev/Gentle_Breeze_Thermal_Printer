@@ -20,6 +20,7 @@ typedef enum
     PRINT_RESULT_TIMEOUT,
     PRINT_RESULT_NO_PAPER,
     PRINT_RESULT_OVERHEAT,
+    PRINT_RESULT_TIMER_ERROR,
 } print_result_e;
 
 /**

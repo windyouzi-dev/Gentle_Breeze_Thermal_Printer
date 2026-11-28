@@ -27,7 +27,7 @@ void clean_state_timeout(void);
  * @brief 开启打印超时计时器（打印任务开始时调用）
  * 
  */
-void open_printer_timeout_timer(void);
+bool open_printer_timeout_timer(void);
 
 /**
  * @brief 关闭打印超时计时器（ 打印正常结束时调用）
