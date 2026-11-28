@@ -1,12 +1,13 @@
 #include "em_printer.h"
 #include "em_timer.h"
 
-float addTime[6] = {0};//定义一个长度为 6 的全局数组，
+static uint32_t addTime[6] = {0};//六个加热通道的补偿时间，单位：微秒
 //分别保存 STB1～STB6 六个加热通道需要增加的加热时间
 
-// 点数-增加时间系数
-#define kAddTime 0.001
-// 根据打印头实际打印效果修改打印时间偏移值
+// 每打印这些行，主动更新一次打印头温度。
+#define TEMPERATURE_CHECK_INTERVAL 20U
+// 黑点补偿系数。打印过深可调小基础时间，过浅可适当增大此系数。
+#define HEAT_COMPENSATION_FACTOR 1U
 
 //六个通道各自的固定补偿时间（某一通道浅色就补偿加热时间）
 #define STB1_ADDTIME 0
@@ -84,9 +85,28 @@ void set_heat_density(uint8_t density)
  *
  * @param 无
  */
-void clearAddTime()
+static void clearAddTime(void)
 {
     addTime[0] = addTime[1] = addTime[2] = addTime[3] = addTime[4] = addTime[5] = 0;
+}
+
+/**
+ * @brief 统计一个字节中黑点（值为1的位）的数量
+ *
+ * @param value 点阵数据，取值范围0~255
+ * @return uint8_t 黑点数量，取值范围0~8
+ */
+static uint8_t count_black_dots(uint8_t value)
+{
+    uint8_t count = 0;
+
+    while (value != 0U)
+    {
+        value &= (uint8_t)(value - 1U);
+        count++;
+    }
+
+    return count;
 }
 
 /**
@@ -96,18 +116,20 @@ void clearAddTime()
  */
 static void send_one_line_data(uint8_t *data)
 {
-    float tmpAddTime = 0;
     clearAddTime();//清除打印补偿时间
 	
-		//48个字节
+    // 每个通道负责8字节（64个点），补偿时间按实际黑点数量计算。
     for (uint8_t i = 0; i < 6; ++i)
     {
+        uint32_t black_dots = 0;
+
         for (uint8_t j = 0; j < 8; ++j)
         {
-            addTime[i] += data[i * 8 + j];//8个字节值之和
+            black_dots += count_black_dots(data[i * 8 + j]);
         }
-        tmpAddTime = addTime[i] * addTime[i];
-        addTime[i] = kAddTime * tmpAddTime;//时间K值 × 一个通道8个字节的值之和
+
+        // 0~64个黑点对应0~4096微秒补偿，后续可根据实物打印效果调整系数。
+        addTime[i] = black_dots * black_dots * HEAT_COMPENSATION_FACTOR;
     }
 		
 		HAL_SPI_Transmit(&hspi1, data, TPH_DI_LEN, 0xFFFF);//SPI1句柄，发送地址起始地址，字节长度，超时时间
@@ -220,40 +242,28 @@ bool move_and_start_std(bool need_stop, uint8_t stbnum)
  * @return true 打印出错
  * @return false 打印正常
  */
-bool printing_error_check(bool need_report)
+static print_result_e printing_error_check(void)
 {
     if (get_printer_timeout_status())
     {
 				printf("打印超时\n");
-        return true;
+        return PRINT_RESULT_TIMEOUT;
     }
     if (get_device_state()->paper_state == PAPER_STATUS_LACK)
     {
-        if(need_report){
-            // 停止打印
-            clean_printbuffer();//读写指针，剩余行数归零
-            ble_report();
-        }
-        // 停止打印
         printf("缺纸\n");
         run_beep(BEEP_WARN);
 				run_led(LED_WARN);//闪两次
-        return true;
+        return PRINT_RESULT_NO_PAPER;
     }
     if (get_device_state()->temperature > 65)
     {
-        if(need_report){
-            // 停止打印
-            clean_printbuffer();
-            ble_report();
-        }
-        // 停止打印
         printf("温度异常\n");
         run_beep(BEEP_WARN);
 				run_led(LED_WARN);
-        return true;
+        return PRINT_RESULT_OVERHEAT;
     }
-    return false;
+    return PRINT_RESULT_OK;
 }
 
 
@@ -283,7 +293,7 @@ void start_printing(uint8_t *data, uint32_t len)
             need_stop = true;
         if (move_and_start_std(need_stop, ALL_STB_NUM))//停止，电机待机，降压，锁存初始，选通关，定时器关
             break;
-        if(printing_error_check(false))//查看是否打印超时了
+        if(printing_error_check() != PRINT_RESULT_OK)//查看是否打印超时了
             break;
     }
     motor_run_step(40);
@@ -295,11 +305,13 @@ void start_printing(uint8_t *data, uint32_t len)
  * @brief 可变队列打印
  *
  */
-void start_printing_by_queuebuf( )
+print_result_e start_printing_by_queuebuf(void)
 {
     uint8_t *pdata = NULL;
 		uint32_t printer_count = 0;
+    uint32_t received_count = get_blepack_count();
     bool printing_stopped = false;
+    print_result_e result = PRINT_RESULT_OK;
     init_printing();
     while (1)
     {
@@ -312,6 +324,11 @@ void start_printing_by_queuebuf( )
 							send_one_line_data(pdata);//计算加热补偿时间，发送（spi句柄，起始地址，长度字节，超时时间），锁存低电平脉冲
                 if (move_and_start_std(false, ALL_STB_NUM))//把一行 六个通道进行打印
                     break;
+
+                if ((printer_count % TEMPERATURE_CHECK_INTERVAL) == 0U)
+                {
+                    read_temperature();
+                }
             }
         }
         else
@@ -322,23 +339,31 @@ void start_printing_by_queuebuf( )
                     break;
                 }
         }
-        if(printing_error_check(true))//错误退出，（超时，缺纸，打印头过热）	
+        result = printing_error_check();//错误退出，（超时，缺纸，打印头过热）
+        if(result != PRINT_RESULT_OK)
             break;
     }
     if (!printing_stopped)
     {
         motor_stop();
         stop_printing();
+        clean_printbuffer();
     }
-    motor_run_step(140);
+
+    if (result == PRINT_RESULT_OK)
+    {
+        motor_run_step(140);
+    }
+
     motor_stop();
-    clean_blepack_count();
-    printf("printer finish !!! 打印机收到的总行数=%lu 实际打印行数:%lu 队列满后丢弃的行数=%lu\n",
-                                    (unsigned long)get_blepack_count(),
+    printf("printer finish !!! 结果=%d 收到总行数=%lu 实际打印行数=%lu 丢弃行数=%lu\n",
+                                    result,
+                                    (unsigned long)received_count,
                                     (unsigned long)printer_count,
                                     (unsigned long)drop_line_cnt);  
     clean_blepack_count();
-    drop_line_cnt = 0;                             
+    drop_line_cnt = 0;
+    return result;
 }
 
 /**
@@ -368,7 +393,7 @@ void start_printing_by_onestb(uint8_t stbnum, uint8_t *data, uint32_t len)
             need_stop = true;
         if (move_and_start_std(need_stop, stbnum))
             break;
-        if(printing_error_check(false))
+        if(printing_error_check() != PRINT_RESULT_OK)
             break;
     }
 		printf("printer end\n");

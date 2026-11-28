@@ -14,6 +14,14 @@
 //所有通道打印
 #define ALL_STB_NUM 0xFF
 
+typedef enum
+{
+    PRINT_RESULT_OK = 0,
+    PRINT_RESULT_TIMEOUT,
+    PRINT_RESULT_NO_PAPER,
+    PRINT_RESULT_OVERHEAT,
+} print_result_e;
+
 /**
  * @brief 打印密度设置
  * 
@@ -31,7 +39,7 @@ void start_printing(uint8_t *data, uint32_t len);
  * @brief 可变队列打印
  * 
  */
-void start_printing_by_queuebuf(void);
+print_result_e start_printing_by_queuebuf(void);
 
 /**
  * @brief 单通道打印
