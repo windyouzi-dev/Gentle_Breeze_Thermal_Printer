@@ -183,7 +183,7 @@ void init_task()
     init_sensors();					//关LED灯
 		init_queue();						//队列的读/写，接收到的未打印的剩余行数
 		adc_init();							//adc初始化，但是不取值（预热）
-    init_printer();
+		init_printer();					//关闭步进电机，打印头和升压信号	
     xTaskCreate(
         task_report,  // 任务函数
         "TaskReport", // 任务名
