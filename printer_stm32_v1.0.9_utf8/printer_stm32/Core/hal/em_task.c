@@ -185,7 +185,7 @@ void init_task()
 		adc_init();							//adc初始化，但是不取值（预热）
 		init_printer();					//关闭步进电机，打印头和升压信号	
     xTaskCreate(
-        task_report,  // 任务函数
+        task_report,  // 任务函数 
         "TaskReport", // 任务名
         128,         // 任务栈  (字word 4字节)
         NULL,         // 任务参数
