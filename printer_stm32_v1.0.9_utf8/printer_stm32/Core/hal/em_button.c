@@ -16,7 +16,7 @@ void key_check_run(){
       if( HAL_GPIO_ReadPin(BTN_GPIO_Port,BTN_Pin) == 0)
 			{
         keyIsPress = true;
-        clicktime = HAL_GetTick();
+        clicktime = HAL_GetTick();//记录按下时刻
       }
     }
   }
@@ -26,14 +26,14 @@ void key_check_run(){
       if(HAL_GetTick() - clicktime > SHORT_PRESS_TIME)//松开按键后发现上一个是长按
 			{
         printf("按键被长按——现在松开");
-        key_long_click_free_handle();
+        key_long_click_free_handle();//不是长按开始 标志复位，步进电机停止（电机控制电平全为0,并且停止电机定时器防止过2ms继续输出电机控制电平）
         longPressIsStart = false;//清除长按标志
       }
 			else
 			{
-        key_click_handle();
+        key_click_handle();//按键单击。打印测试 =true
       }
-      keyIsPress = false;
+      keyIsPress = false;//恢复初始
     }
 		else//现在按键被按下
 		{

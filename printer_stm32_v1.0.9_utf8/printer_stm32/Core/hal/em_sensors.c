@@ -7,7 +7,7 @@ int freq = 2000;    //设置频率2000kHz
 int channel = 0;    //通道号，取值0 ~ 15
 int resolution = 8; //分辨率，取值0~20，占空比duty最大取值为2^resolution-1
 
-volatile bool need_report = false;//容易改变，不能被编译器优化掉
+volatile bool nopaper_need_report = false;//容易改变，不能被编译器优化掉
 
 
 static long map(long x, long in_min, long in_max, long out_min, long out_max) {//把一个数从一段范围换算到另一段范围
@@ -31,7 +31,7 @@ void read_battery()//更新电池电量（日志更新）
     printf("电池电量是 = %d %%\n",get_device_state()->battery);
 }
 
-void read_temperature()////更新电池电量（日志更新）
+void read_temperature()////更新打印头温度
 {
     float temperature = get_adc_temperatrue();
 	
@@ -91,8 +91,8 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
 {
 	if(GPIO_Pin & GPIO_PIN_8)
 	{
-    need_report = true;			//需要上报
-    set_device_paper_status(PAPER_STATUS_LACK);//纸张状态更改———>缺失
+    nopaper_need_report = true;			//缺纸需要上报
+    set_device_paper_status(PAPER_STATUS_LACK);//纸张状态更改———>缺失 
 	}
 }
 
@@ -108,9 +108,9 @@ void read_paper_statue()//读引脚，更新纸张状态
 
 bool read_paper_irq_need_report_status()//读取缺纸状态 并进行状态复位
 {
-    if (need_report)
+    if (nopaper_need_report)
     {
-        need_report = false;
+        nopaper_need_report = false;
         return true;
     }
     else

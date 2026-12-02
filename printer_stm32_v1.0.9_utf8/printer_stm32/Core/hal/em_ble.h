@@ -6,7 +6,7 @@
 #include "em_device.h"
 #include "em_sensors.h"
 #include "em_queue.h"
-
+#include "em_printer.h"
 
 extern volatile uint32_t drop_line_cnt;
 

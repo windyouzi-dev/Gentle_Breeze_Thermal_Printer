@@ -77,7 +77,7 @@ void uart_cmd_handle(uint8_t data){//接收命令并解析
 										need_update_led_status = true;
 										run_led(LED_DISCONNECT);
 									}
-									if(strstr(ptr_char, "CONNECTED") != NULL){//
+									else if(strstr(ptr_char, "CONNECTED") != NULL){//
 										
 										need_update_led_status = true;
 										run_led(LED_CONNECT);
@@ -86,7 +86,7 @@ void uart_cmd_handle(uint8_t data){//接收命令并解析
 									if(strstr(ptr_char, "DEVICE ERROR") != NULL){
 										
 										need_update_led_status = true;
-										run_led(LED_CONNECT);
+										run_led(LED_DISCONNECT);//中断不能延时，直接灭灯
 									}
 									if(cmd_index == 5){//如果接到了5个字节
 											 if(cmd_buffer[0] == 0xA5 && cmd_buffer[1] == 0xA5 && 
@@ -130,7 +130,7 @@ void uart_cmd_handle(uint8_t data){//接收命令并解析
 											}
 									}
 									if (cmd_index >= 48) {
-							packcount++;//收到一行
+										packcount++;//收到一行
 
 							if (!write_to_printbuffer(cmd_buffer, cmd_index)) {//没成功写入
 								drop_line_cnt++;//丢弃行数+1
@@ -187,17 +187,16 @@ void uart_cmd_handle(uint8_t data){//接收命令并解析
 void init_ble()
 {
                 while(1){
-//												retry_count ++;
                         vTaskDelay(50);
                         if(g_ble_init_step == BLE_INIT_START ||
 													g_ble_init_step == BLE_IN_AT_MODE){
 																printf("BLE:正进入AT模式\n");
                                 HAL_UART_Transmit(&huart2, //通过串口2配置蓝牙模块
 														(uint8_t*)ble_in_at_mode, strlen(ble_in_at_mode), 0xffff);
-                                g_ble_init_step = BLE_IN_AT_MODE;//更改蓝牙模块状态
+                                g_ble_init_step = BLE_IN_AT_MODE;//更改蓝牙模块状态  等待蓝牙模块发送信息，如果是ok说明成功，再更改蓝牙状态
                         }else if(g_ble_init_step == BLE_IN_AT_MODE_SUCCESS ||
 													g_ble_init_step == BLE_CLOSE_STATUS){
-																printf("BLE:正设置status为0 关闭状态显示\n");
+																printf("BLE:正设置status为0 关闭状态显示\n");//关闭 STATUS 是为了减少模块主动输出的状态文本
                                 HAL_UART_Transmit(&huart2, (uint8_t*)ble_close_status, strlen(ble_close_status), 0xffff);
                                 g_ble_init_step = BLE_CLOSE_STATUS;
                         }else if(g_ble_init_step == BLE_CLOSE_STATUS_SUCCESS ||
@@ -251,14 +250,15 @@ void init_ble()
 
 //这步操作是因为厂家的蓝牙模组，现在status只关了busy、connect timeout、device start、wake up
 //所以需要把CONNECTED DISCONNECTED DEVICE ERROR这些业务无关数据清掉
+																					//防止被当成打印数据
 void ble_status_data_clean(){
-	if(need_update_led_status){
-		vTaskDelay(200);
-		printf("clean --->%s\n",cmd_buffer);//把收到的字节展示出来
+	if(need_update_led_status){								// 发现收到了状态通知
+		vTaskDelay(200);					  						// 等通知剩余字节接收完
+		printf("clean --->%s\n",cmd_buffer);		// 把收到的字节展示出来
 		
-		cmd_index = 0;
-		memset(cmd_buffer,0,sizeof(cmd_buffer));
-		need_update_led_status = false;
+		cmd_index = 0;													// 接收计数归零，下次从头存
+		memset(cmd_buffer,0,sizeof(cmd_buffer));// 清空已有内容
+		need_update_led_status = false;					// 置零
 	}
 	
 }

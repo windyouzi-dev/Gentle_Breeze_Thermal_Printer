@@ -42,7 +42,6 @@ osTimerId myMotorTimerHandle;//定时器句柄
 				
 void read_motor_timer_callbackfun(void const * argument)//回调函数（定时器配置）
 {
-	// Serial.println("步进电机定时器运行中...");
    	HAL_GPIO_WritePin(GPIOB,MOTOR_IN1_Pin,(GPIO_PinState)motor_table[motor_pos][0]);
 		HAL_GPIO_WritePin(GPIOB,MOTOR_IN2_Pin,(GPIO_PinState)motor_table[motor_pos][1]);
 	  HAL_GPIO_WritePin(GPIOB,MOTOR_IN3_Pin,(GPIO_PinState)motor_table[motor_pos][2]);
@@ -59,7 +58,9 @@ void motor_start()//软件定时器启动
 	if(myMotorTimerHandle == NULL){//没有定时器对象就创建
 		osTimerDef(myMotorTimer, read_motor_timer_callbackfun);//定时器定义 1句柄 2回调函数
 		myMotorTimerHandle = osTimerCreate(osTimer(myMotorTimer), osTimerPeriodic, NULL);//定时器创建 ：（
-		//取出myMotorTimer这个定义，交给 osTimerCreate()。），周期模式，没有参数给回调
+														//取出myMotorTimer这个定义，交给 osTimerCreate()。）
+														//周期模式，
+														//没有参数给回调
 	}
 
 	if (myMotorTimerHandle == NULL)
@@ -81,7 +82,7 @@ void motor_stop()//待机，不要动
 	HAL_GPIO_WritePin(GPIOB,MOTOR_IN3_Pin,(GPIO_PinState)0);
 	HAL_GPIO_WritePin(GPIOB,MOTOR_IN4_Pin,(GPIO_PinState)0);
 		if(myMotorTimerHandle != NULL)
-			osTimerStop(myMotorTimerHandle);
+			osTimerStop(myMotorTimerHandle);//停止计时器，防止再次进行电机调用
 }
 
 void motor_run()//运行一拍

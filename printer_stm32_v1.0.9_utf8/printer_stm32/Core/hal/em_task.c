@@ -20,7 +20,7 @@ void key_long_click_handle()
 		is_long_click_start = true;
     printf("Button 长按!\n");
     device_state_t *pdevice = get_device_state();
-    bool need_beep = false;
+    bool longpress_abnormal_need_warn = false;
     // 不缺纸且不在打印中才执行
     if (pdevice->paper_state == PAPER_STATUS_NORMAL)
     {
@@ -32,12 +32,12 @@ void key_long_click_handle()
         }
         else
         {
-					need_beep = true;//不缺纸但现在打印机在打印中
+					longpress_abnormal_need_warn = true;//不缺纸但现在打印机状态不对
         }
     }
     else
-			need_beep = true;		//缺纸
-    if (need_beep)
+			longpress_abnormal_need_warn = true;		//长按且缺纸，报警
+    if (longpress_abnormal_need_warn)
     {
         run_beep(BEEP_WARN);	//空的
 				run_led(LED_WARN);
@@ -58,20 +58,20 @@ void key_long_click_free_handle()
  */
 void run_report()
 {
-	if (get_state_timeout())//周期上报 （检查是否到点）
-    {
+		if (get_state_timeout())//10s周期上报 （检查是否到点）
+		{
 			clean_state_timeout();//复位超时标志
-        read_all_sensors();
-        if (get_ble_connect())
-        {
-						printf("report device status:report time up\n");
-            ble_report();
-        }
-    }
+			read_all_sensors();//电池 温度 纸张
+			if (get_ble_connect())
+			{
+				printf("设备状态上报 : 上报时间到\n");
+				ble_report();//串口2发送 设备 状态（电池 温度 纸张 打印机所处状态）
+			}
+		}
     if (read_paper_irq_need_report_status())//缺纸上报 （中断）
     {
-     		printf("设备状态上报 : 纸张 短缺\n");
-        ble_report();
+			printf("设备状态上报 : 纸张 短缺\n");
+			ble_report();
     }
 }
 
@@ -82,22 +82,22 @@ void run_report()
 void run_printer()
 {
     device_state_t *pdevice = get_device_state();
-		#ifdef START_PRINTER_WHEN_FINISH_RAED
-        if (pdevice->read_ble_finish == true)
+		#if START_PRINTER_WHEN_FINISH_RAED
+        if (pdevice->read_ble_finish == true)//蓝牙接受到A6 A6 A6 A6 01时，接收完毕
         {
-            if (pdevice->printer_state == PRINTER_STATUS_FINISH ||
-                pdevice->printer_state == PRINTER_STATUS_INIT)
-            {
-                pdevice->read_ble_finish = false;
-                pdevice->printer_state = PRINTER_STATUS_START;
-                ble_report();
-                printf("report device status : printing start %d\n",get_ble_rx_leftline());
-                run_beep(BEEP_PRINTER_START);
-                run_led(LED_PRINTER_START);
-            }
+					if (pdevice->printer_state == PRINTER_STATUS_FINISH ||
+							pdevice->printer_state == PRINTER_STATUS_INIT)//接收完毕且没在打印
+					{						
+						pdevice->printer_state = PRINTER_STATUS_START;
+						ble_report();
+						printf("设备状态上报：定长打印中...预计打印%d行\n",get_ble_rx_leftline());
+						run_beep(BEEP_PRINTER_START);
+						run_led(LED_PRINTER_START);
+						pdevice->read_ble_finish = false;//蓝牙读取结束设置为假
+					}
         }
     #else
-			// 接收大于100条时，才触发开始打印
+			// 未打印缓存超过200行时，触发开始打印
 			if (get_ble_rx_leftline()> 200)
 			{
 					if (pdevice->printer_state == PRINTER_STATUS_FINISH ||
@@ -105,7 +105,7 @@ void run_printer()
 					{
 							pdevice->printer_state = PRINTER_STATUS_START;
 							ble_report();
-							printf("report device status : printing start\n");
+				printf("设备状态上报：不限长度打印中...\n");
 							run_beep(BEEP_PRINTER_START);
 							run_led(LED_PRINTER_START);
 					}
@@ -124,15 +124,15 @@ void run_printer()
 void task_report(void *pvParameters)
 {
 		int count = 0;
-		printf("task_report init\n");
-	for (;;) // 任务不会退出
+		printf("task_report 初始化\n");
+		for (;;) // 任务不会退出
     {
-        run_report();
+			run_report(); //10s正常上报 和 缺纸上报
         vTaskDelay(100);
 				count ++;
-				if(count >= 50){
-					count = 0;
-					printf("task_report run\n");
+				if(count >= 50){//5秒钟一次日志（理想情况，实测7-8s）
+					count = 0;//循环次数
+					printf("task_report 运行中...\n");
 				}
     }
 }
@@ -140,7 +140,7 @@ void task_report(void *pvParameters)
 void task_button(void *pvParameters)
 {
 		int count = 0;
-		printf("task_button init\n");
+		printf("task_button 初始化\n");
     for (;;) // 任务不会退出
     {
         key_check_run(); // 需要周期调用按键处理函数
@@ -148,7 +148,7 @@ void task_button(void *pvParameters)
 				count ++;
 				if(count >= 250){
 					count = 0;
-					printf("task_button run\n");
+					printf("task_button 运行中...\n");
 				}
     }
 }
@@ -157,10 +157,10 @@ void task_printer(void *pvParameters)
 {
 		int count = 0;
 		init_ble();
-		printf("task_printer init\n");
+		printf("task_printer 初始化...\n");
 	for (;;) // 任务不退出
     {
-				ble_status_data_clean();
+				ble_status_data_clean();//清除蓝牙初始化和at设置中缓存接收到的信息
         run_printer();
         vTaskDelay(1);
         if(printer_test){
@@ -170,7 +170,7 @@ void task_printer(void *pvParameters)
 				count ++;
 				if(count >= 5000){
 					count = 0;
-					printf("task_printer run\n");
+					printf("task_printer 运行中\n");
 				}
     }
 }
@@ -181,7 +181,7 @@ void init_task()
     init_device_state();		//电量，温度，纸张等 设备状态 初始化
     init_timer();						//10s定时器初始化（定义， 创造， 定时）
     init_sensors();					//关LED灯
-		init_queue();						//队列的读/写，接收到的未打印的剩余行数
+	init_queue();						//队列的读/写，接收到的未打印的剩余行数 初始化 为0
 		adc_init();							//adc初始化，但是不取值（预热）
 		init_printer();					//关闭步进电机，打印头和升压信号	
     xTaskCreate(

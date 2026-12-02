@@ -68,7 +68,7 @@ static bool init_printing(void)
 static void stop_printing()
 {
     
-    // POWER OFF
+    // 关闭升压
 		HAL_GPIO_WritePin(VH_EN_GPIO_Port,VH_EN_Pin,GPIO_PIN_RESET);\
 		//锁存数据信号空闲
 	  HAL_GPIO_WritePin(LAT_GPIO_Port,LAT_Pin,GPIO_PIN_SET);
@@ -136,7 +136,7 @@ static void send_one_line_data(uint8_t *data)
             black_dots += count_black_dots(data[i * 8 + j]);
         }
 
-        // 0~64个黑点对应0~4096微秒补偿，后续可根据实物打印效果调整系数。
+        // 0~64个黑点对应0~4096微秒补偿，。
         addTime[i] = black_dots * black_dots * HEAT_COMPENSATION_FACTOR;
     }
 		
@@ -319,11 +319,11 @@ void start_printing(uint8_t *data, uint32_t len)
 print_result_e start_printing_by_queuebuf(void)
 {
     uint8_t *pdata = NULL;
-		uint32_t printer_count = 0;
-    uint32_t received_count = get_blepack_count();
+		uint32_t printer_count = 0;										//已打印行数
+    uint32_t received_count = get_blepack_count();//看蓝牙收了几行
     bool printing_stopped = false;
     print_result_e result = PRINT_RESULT_OK;
-    if (!init_printing())
+    if (!init_printing())//升压+锁存信号初始化+通道失能+超时定时器开启
     {
         return PRINT_RESULT_TIMER_ERROR;
     }
@@ -341,7 +341,7 @@ print_result_e start_printing_by_queuebuf(void)
 
                 if ((printer_count % TEMPERATURE_CHECK_INTERVAL) == 0U)
                 {
-                    read_temperature();
+                    read_temperature();//
                 }
             }
         }
