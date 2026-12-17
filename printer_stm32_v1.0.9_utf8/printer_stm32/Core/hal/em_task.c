@@ -82,7 +82,7 @@ void run_report()
 void run_printer()
 {
     device_state_t *pdevice = get_device_state();
-		#if START_PRINTER_WHEN_FINISH_RAED
+		#if START_PRINTER_WHEN_FINISH_RAED //先接收后打印
         if (pdevice->read_ble_finish == true)//蓝牙接受到A6 A6 A6 A6 01时，接收完毕
         {
 					if (pdevice->printer_state == PRINTER_STATUS_FINISH ||
@@ -181,13 +181,13 @@ void init_task()
     init_device_state();		//电量，温度，纸张等 设备状态 初始化
     init_timer();						//10s定时器初始化（定义， 创造， 定时）
     init_sensors();					//关LED灯
-	init_queue();						//队列的读/写，接收到的未打印的剩余行数 初始化 为0
+		init_queue();						//队列的读/写，接收到的未打印的剩余行数 初始化 为0
 		adc_init();							//adc初始化，但是不取值（预热）
 		init_printer();					//关闭步进电机，打印头和升压信号	
     xTaskCreate(
         task_report,  // 任务函数 
         "TaskReport", // 任务名
-        128,         // 任务栈  (字word 4字节)
+        128,         // 任务栈  (字word = 4字节)
         NULL,         // 任务参数
         1,            // 任务优先级, with 3 (configMAX_PRIORITIES - 1) 是最高的，0是最低的.
         NULL          // 任务句柄

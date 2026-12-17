@@ -69,8 +69,10 @@ uint8_t cmd_buffer[100];
 bool need_update_led_status = false;
 
 void uart_cmd_handle(uint8_t data){//接收命令并解析
-		cmd_buffer[cmd_index++] = data;
-		char *ptr_char = (char*)cmd_buffer;
+	
+		cmd_buffer[cmd_index++] = data;//存入命令缓冲
+		char *ptr_char = (char*)cmd_buffer;//转一个字符指针
+	
 						if(g_ble_init_step == BLE_INIT_FINISH){//如果初始化结束（业务模式）
 									if(strstr(ptr_char, "DISCONNECTED") != NULL){
 										
@@ -186,66 +188,67 @@ void uart_cmd_handle(uint8_t data){//接收命令并解析
 
 void init_ble()
 {
-                while(1){
-                        vTaskDelay(50);
-                        if(g_ble_init_step == BLE_INIT_START ||
-													g_ble_init_step == BLE_IN_AT_MODE){
-																printf("BLE:正进入AT模式\n");
-                                HAL_UART_Transmit(&huart2, //通过串口2配置蓝牙模块
-														(uint8_t*)ble_in_at_mode, strlen(ble_in_at_mode), 0xffff);
-                                g_ble_init_step = BLE_IN_AT_MODE;//更改蓝牙模块状态  等待蓝牙模块发送信息，如果是ok说明成功，再更改蓝牙状态
-                        }else if(g_ble_init_step == BLE_IN_AT_MODE_SUCCESS ||
-													g_ble_init_step == BLE_CLOSE_STATUS){
-																printf("BLE:正设置status为0 关闭状态显示\n");//关闭 STATUS 是为了减少模块主动输出的状态文本
-                                HAL_UART_Transmit(&huart2, (uint8_t*)ble_close_status, strlen(ble_close_status), 0xffff);
-                                g_ble_init_step = BLE_CLOSE_STATUS;
-                        }else if(g_ble_init_step == BLE_CLOSE_STATUS_SUCCESS ||
-													g_ble_init_step == BLE_QUERY_STATUS){
-																printf("BLE:正查询状态是否为0\n");
-                                HAL_UART_Transmit(&huart2, 
-														(uint8_t*)ble_query_status, strlen(ble_query_status), 0xffff);
-                                g_ble_init_step = BLE_QUERY_STATUS;
-                        }else if(g_ble_init_step == BLE_QUERY_STATUS0_SUCCESS ||
-													g_ble_init_step == BLE_QUERY_NAME){
-																printf("BLE:正查询设备名称\n");
-                                HAL_UART_Transmit(&huart2, 
-														(uint8_t*)ble_query_name, strlen(ble_query_name), 0xffff);
-                                g_ble_init_step = BLE_QUERY_NAME;
-                        }
-												else if(g_ble_init_step == BLE_NEED_SET_NAME || 
-													g_ble_init_step == BLE_SET_NAME){
-																printf("BLE:正设置设备名称\n");
-                                HAL_UART_Transmit(&huart2, 
-														(uint8_t*)ble_set_name, strlen(ble_set_name), 0xffff);
-                                g_ble_init_step = BLE_SET_NAME;
-                                need_reboot_ble = true;
-                        }else if(g_ble_init_step == BLE_SET_NAME_SUCCESS ||
-													g_ble_init_step == BLE_NONEED_SET_NAME || g_ble_init_step == BLE_OUT_AT_MODE){
-																printf("BLE:正退出AT模式\n");
-                                HAL_UART_Transmit(&huart2, 
-														(uint8_t*)ble_out_at_mode, strlen(ble_out_at_mode), 0xffff);
-                                g_ble_init_step = BLE_OUT_AT_MODE;
-                        }else if(g_ble_init_step == BLE_INIT_FINISH){
-                                break;
-                        }else if(g_ble_init_step == BLE_RESET){
-																printf("BLE:BLE RESET 退出AT模式\n");
-																HAL_UART_Transmit(&huart2,
-													(uint8_t*)ble_out_at_mode, strlen(ble_out_at_mode), 0xffff);
-                                
-												}
-												printf("g_ble_init_step = %d\n",g_ble_init_step);
-												run_led(LED_BLE_INIT);
-                }
-                if(need_reboot_ble){
-                        printf("配置完成-请重启设备使用\n");
-                }else{
-                        printf("配置完成-可以正常使用\n");
+		while(1){
+								vTaskDelay(50);
+								if(g_ble_init_step == BLE_INIT_START ||g_ble_init_step == BLE_IN_AT_MODE){
+													printf("BLE:正进入AT模式\n");
+													HAL_UART_Transmit(&huart2, //通过串口2配置蓝牙模块
+																						(uint8_t*)ble_in_at_mode, 
+																						strlen(ble_in_at_mode), 
+																						0xffff);
+													g_ble_init_step = BLE_IN_AT_MODE;//更改蓝牙模块状态  等待蓝牙模块发送信息，如果是ok说明成功，再更改蓝牙状态
 												
-                }
-								vTaskDelay(1000);
-								
-								cmd_index = 0;
-								memset(cmd_buffer,0,sizeof(cmd_buffer));
+								}else if(g_ble_init_step == BLE_IN_AT_MODE_SUCCESS ||
+									g_ble_init_step == BLE_CLOSE_STATUS){
+												printf("BLE:正设置status为0 关闭状态显示\n");//关闭 STATUS 是为了减少模块主动输出的状态文本
+												HAL_UART_Transmit(&huart2, (uint8_t*)ble_close_status, strlen(ble_close_status), 0xffff);
+												g_ble_init_step = BLE_CLOSE_STATUS;
+								}else if(g_ble_init_step == BLE_CLOSE_STATUS_SUCCESS ||
+									g_ble_init_step == BLE_QUERY_STATUS){
+												printf("BLE:正查询状态是否为0\n");
+												HAL_UART_Transmit(&huart2, 
+										(uint8_t*)ble_query_status, strlen(ble_query_status), 0xffff);
+												g_ble_init_step = BLE_QUERY_STATUS;
+								}else if(g_ble_init_step == BLE_QUERY_STATUS0_SUCCESS ||
+									g_ble_init_step == BLE_QUERY_NAME){
+												printf("BLE:正查询设备名称\n");
+												HAL_UART_Transmit(&huart2, 
+										(uint8_t*)ble_query_name, strlen(ble_query_name), 0xffff);
+												g_ble_init_step = BLE_QUERY_NAME;
+								}
+								else if(g_ble_init_step == BLE_NEED_SET_NAME || 
+									g_ble_init_step == BLE_SET_NAME){
+												printf("BLE:正设置设备名称\n");
+												HAL_UART_Transmit(&huart2, 
+										(uint8_t*)ble_set_name, strlen(ble_set_name), 0xffff);
+												g_ble_init_step = BLE_SET_NAME;
+												need_reboot_ble = true;
+								}else if(g_ble_init_step == BLE_SET_NAME_SUCCESS ||
+									g_ble_init_step == BLE_NONEED_SET_NAME || g_ble_init_step == BLE_OUT_AT_MODE){
+												printf("BLE:正退出AT模式\n");
+												HAL_UART_Transmit(&huart2, 
+										(uint8_t*)ble_out_at_mode, strlen(ble_out_at_mode), 0xffff);
+												g_ble_init_step = BLE_OUT_AT_MODE;
+								}else if(g_ble_init_step == BLE_INIT_FINISH){
+												break;
+								}else if(g_ble_init_step == BLE_RESET){
+												printf("BLE:BLE RESET 退出AT模式\n");
+												HAL_UART_Transmit(&huart2,
+									(uint8_t*)ble_out_at_mode, strlen(ble_out_at_mode), 0xffff);
+												
+								}
+								printf("蓝牙初始化进度 = %d\n",g_ble_init_step);
+								run_led(LED_BLE_INIT);
+						}
+//		if(need_reboot_ble){
+//						printf("配置完成-请重启设备使用\n");
+//		}else{
+//						printf("配置完成-可以正常使用\n");						
+//		}
+		vTaskDelay(1000);
+		
+		cmd_index = 0;
+		memset(cmd_buffer,0,sizeof(cmd_buffer));
 }
 
 //这步操作是因为厂家的蓝牙模组，现在status只关了busy、connect timeout、device start、wake up

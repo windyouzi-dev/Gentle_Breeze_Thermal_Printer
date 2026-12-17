@@ -46,7 +46,6 @@
 
 	#ifdef _FREERTOS_OPEN_
 	#define us_delay(ms) hal_delay_us(ms)
-	//#define us_delay(ms) delayMicroseconds(ms)
 	#else
 	#define us_delay(ms) delayMicroseconds(ms)
 	#endif

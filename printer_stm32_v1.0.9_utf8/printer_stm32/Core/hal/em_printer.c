@@ -49,7 +49,7 @@ static bool init_printing(void)
 		HAL_GPIO_WritePin(LAT_GPIO_Port,LAT_Pin,GPIO_PIN_SET);
 		//让所有通道空闲失能
     set_stb_idle();
-		// 开启打印超时监听（20s）
+		// 开启打印超时监听定时器（20s）
     if (!open_printer_timeout_timer())
     {
         HAL_GPIO_WritePin(VH_EN_GPIO_Port,VH_EN_Pin,GPIO_PIN_RESET);
@@ -145,7 +145,7 @@ static void send_one_line_data(uint8_t *data)
 		//发送完数据后进行LAT锁存(高低高 低脉冲)
 		HAL_GPIO_WritePin(LAT_GPIO_Port,LAT_Pin,GPIO_PIN_RESET);
 		// 保持低电平 LAT_TIME 微秒
-    us_delay(LAT_TIME);
+    hal_delay_us(LAT_TIME);
 		HAL_GPIO_WritePin(LAT_GPIO_Port,LAT_Pin,GPIO_PIN_SET);
 }
 
@@ -275,42 +275,42 @@ static print_result_e printing_error_check(void)
 }
 
 
-/**
- * @brief 数组打印
- *
- * @param data
- * @param length 数据长度必须是整行 48*n
- */
-void start_printing(uint8_t *data, uint32_t len)
-{
-    uint32_t offset = 0;//已发送的字节数（/48是行数）
-    uint8_t *ptr = data;
-    bool need_stop = false;
-    if (!init_printing())//电压，锁存，通道，超时
-    {
-        return;
-    }
-    while (1)
-    {
-        if (len > offset)
-        {
-            // 发送一行数据 48byte*8=384bit
-            send_one_line_data(ptr);
-						
-            offset += TPH_DI_LEN; //字节数加48（1行）
-            ptr += TPH_DI_LEN;  //指针后移
-        }
-        else//已经发送完数据了向打印头
-            need_stop = true;
-        if (move_and_start_std(need_stop, ALL_STB_NUM))//停止，电机待机，降压，锁存初始，选通关，定时器关
-            break;
-        if(printing_error_check() != PRINT_RESULT_OK)//查看是否打印超时了
-            break;
-    }
-    motor_run_step(40);
-    motor_stop();
-    printf("打印完成\n");
-}
+///**
+// * @brief 数组打印
+// *
+// * @param data
+// * @param length 数据长度必须是整行 48*n
+// */
+//void start_printing(uint8_t *data, uint32_t len)
+//{
+//    uint32_t offset = 0;//已发送的字节数（/48是行数）
+//    uint8_t *ptr = data;
+//    bool need_stop = false;
+//    if (!init_printing())//电压，锁存，通道，超时
+//    {
+//        return;
+//    }
+//    while (1)
+//    {
+//        if (len > offset)
+//        {
+//            // 发送一行数据 48byte*8=384bit
+//            send_one_line_data(ptr);
+//						
+//            offset += TPH_DI_LEN; //字节数加48（1行）
+//            ptr += TPH_DI_LEN;  //指针后移
+//        }
+//        else//已经发送完数据了向打印头
+//            need_stop = true;
+//        if (move_and_start_std(need_stop, ALL_STB_NUM))//停止，电机待机，降压，锁存初始，选通关，定时器关
+//            break;
+//        if(printing_error_check() != PRINT_RESULT_OK)//查看是否打印超时了
+//            break;
+//    }
+//    motor_run_step(40);
+//    motor_stop();
+//    printf("打印完成\n");
+//}
 
 /**
  * @brief 可变队列打印
@@ -331,7 +331,7 @@ print_result_e start_printing_by_queuebuf(void)
     {
         if (get_ble_rx_leftline() > 0)//还有剩余行数
         {
-            pdata = read_to_printer();//读一行，读指针+1
+            pdata = read_to_printer();//读一行（新指针 = 读指针行地址），读指针+1
             if (pdata != NULL)
             {
 								printer_count ++;
@@ -341,7 +341,7 @@ print_result_e start_printing_by_queuebuf(void)
 
                 if ((printer_count % TEMPERATURE_CHECK_INTERVAL) == 0U)
                 {
-                    read_temperature();//
+                    read_temperature(); //
                 }
             }
         }
@@ -389,8 +389,8 @@ print_result_e start_printing_by_queuebuf(void)
  */
 void start_printing_by_onestb(uint8_t stbnum, uint8_t *data, uint32_t len)
 {
-    uint32_t offset = 0;
-    uint8_t *ptr = data;
+    uint32_t offset = 0; //已送到打印头的字节数
+    uint8_t *ptr = data; //下一行起始地址
     bool need_stop = false;
     if (!init_printing())
     {
@@ -403,7 +403,7 @@ void start_printing_by_onestb(uint8_t stbnum, uint8_t *data, uint32_t len)
         {
             // 发送一行数据 48byte*8=384bit
             send_one_line_data(ptr);
-            offset += TPH_DI_LEN;
+            offset += TPH_DI_LEN; //加一行字节数 48
             ptr += TPH_DI_LEN;
         }
         else
@@ -435,15 +435,15 @@ void testSTB()
     print_len = 48 * 5;
     setDebugData(print_data);
     start_printing_by_onestb(0, print_data, print_len);
-    setDebugData(print_data);
+//    setDebugData(print_data);
     start_printing_by_onestb(1, print_data, print_len);
-    setDebugData(print_data);
+//    setDebugData(print_data);
     start_printing_by_onestb(2, print_data, print_len);
-    setDebugData(print_data);
+//    setDebugData(print_data);
     start_printing_by_onestb(3, print_data, print_len);
-    setDebugData(print_data);
+//    setDebugData(print_data);
     start_printing_by_onestb(4, print_data, print_len);
-    setDebugData(print_data);
+//    setDebugData(print_data);
     start_printing_by_onestb(5, print_data, print_len);
     printf("测试完成");
 }
